@@ -1018,7 +1018,6 @@ const Net=(()=>{
  }
  function open(){
   if(started){links.forEach(l=>l.retry&&l.retry());return}started=true;
-  try{const bc=new BroadcastChannel('safqa');links.push({kind:'tab',up:true,sub(){},unsub(){},send:(ch,m)=>bc.postMessage({c:ch,m})});bc.onmessage=e=>e.data&&route(e.data.c,e.data.m)}catch(e){}
   if(!window.claude)for(const u of BROKERS)links.push(mqtt(u));
   room();
  }
@@ -1036,13 +1035,14 @@ const Net=(()=>{
    كل باحث ينادي كل ثانية؛ صاحب المعرّف الأصغر يعرض المباراة، والآخر يقبل.             */
 const MM={st:'idle',peers:new Map()};
 const cleanProfile=p=>{p=p&&typeof p==='object'?p:{};const a=p.a||{},ok=(v,k,d)=>ITEMS[v]&&ITEMS[v].k===k?v:d;
- return{n:String(p.n||'تاجر').slice(0,16),c:Math.max(0,Math.min(99999,+p.c||0)),a:{g:a.g==='f'?'f':'m',sk:Math.max(0,Math.min(3,a.sk|0)),bd:Math.max(0,Math.min(2,a.bd|0)),head:ok(a.head,'head','h0'),body:ok(a.body,'body','b0'),over:ok(a.over,'over','o0'),hand:ok(a.hand,'hand','t0'),bg:ok(a.bg,'bg','g2')}}};
-const myProfile=()=>({n:S.name,c:S.cups,a:S.av});
+ return{id:String(p.id||'').slice(0,20),n:String(p.n||'تاجر').slice(0,16),c:Math.max(0,Math.min(99999,+p.c||0)),a:{g:a.g==='f'?'f':'m',sk:Math.max(0,Math.min(3,a.sk|0)),bd:Math.max(0,Math.min(2,a.bd|0)),head:ok(a.head,'head','h0'),body:ok(a.body,'body','b0'),over:ok(a.over,'over','o0'),hand:ok(a.hand,'hand','t0'),bg:ok(a.bg,'bg','g2')}}};
+const myProfile=()=>({id:S.did,n:S.name,c:S.cups,a:S.av});
 const cleanRegs=r=>Array.isArray(r)?[...new Set(r.filter(x=>Number.isInteger(x)&&x>=0&&x<WORLD.length))]:[];
 function mmLobby(m,ch){
  if(m.t==='hi'||m.t==='seek')MM.peers.set(m.f,Date.now());
  if(m.t==='bye')MM.peers.delete(m.f);
  if(ch!==MM.ch)return;
+ if(m.p&&m.p.id&&m.p.id===S.did)return;                  /* لا يواجه اللاعب نفسه من نافذة أخرى */
  if(m.t==='seek'&&MM.st==='seek'&&Net.id<m.f){           /* أنا المضيف */
   MM.st='pend';MM.peer=m.f;MM.mid=Net.id+m.f.slice(0,4)+(Math.random()*1e6|0);MM.seed=Math.random()*2**31|0;
   const op=cleanProfile(m.p),theirs=cleanRegs(m.r),lvl=Math.min(arenaAt(S.cups),arenaAt(op.c));
@@ -1062,7 +1062,7 @@ function mmBegin(op){
  const guest=MM.st==='join';clearTimeout(MM.to);clearInterval(MM.iv);if(MM.hello)Net.unsub('M/'+MM.mid,MM.hello);
  MM.st='match';
  const mid=MM.mid;let k=0;if(guest){const say=()=>{Net.pub('M/'+mid,{t:'hello'});if(++k<6)setTimeout(say,500)};setTimeout(say,150)}
- MM.found&&MM.found({mode:'pvp',mid,peer:MM.peer,seed:MM.seed,regs:MM.regs,ai:MM.ai,op});
+ MM.found&&MM.found({mode:'pvp',friend:MM.ch!=='L/pub',mid,peer:MM.peer,seed:MM.seed,regs:MM.regs,ai:MM.ai,op});
 }
 function mmSeek(room,want,found){
  mmStop();Net.open();
@@ -1114,12 +1114,13 @@ const EMOTES=['السلام عليكم','ما شاء الله','أحسنت','س�
 
 /* ===== الحالة والحفظ في المتصفح ===== */
 const KEY='safqa-rabiha-1';
-const DEF=()=>({name:'',av:{g:'m',sk:1,bd:0,head:'h0',body:'b0',over:'o0',hand:'t0',bg:'g0'},coins:80,cups:0,st:{},own:{},cards:{ayb:1,kafala:1,iqala:1},deck:['ayb','kafala','iqala'],stat:{w:0,l:0,d:0,ok:0,no:0},q:{},err:[],day:'',dq:{ok:0,win:0,st:0,got:[0,0,0]},snd:1,tip:0});
+const DEF=()=>({name:'',av:{g:'m',sk:1,bd:0,head:'h0',body:'b0',over:'o0',hand:'t0',bg:'g0'},coins:80,cups:0,st:{},own:{},cards:{ayb:1,kafala:1,iqala:1},deck:['ayb','kafala','iqala'],stat:{w:0,l:0,d:0,ok:0,no:0},q:{},err:[],day:'',dq:{ok:0,win:0,st:0,got:[0,0,0]},snd:1,tip:0,did:'',rv:{},live:0});
 function merge(s){const d=DEF();if(s&&typeof s==='object')for(const k in d)if(s[k]!=null&&typeof s[k]===typeof d[k])d[k]=typeof d[k]==='object'&&!Array.isArray(d[k])?{...d[k],...s[k]}:s[k];
  d.av=cleanProfile({a:d.av}).a;d.deck=d.deck.filter(k=>KARD[k]&&d.cards[k]).slice(0,3);d.err=d.err.filter(k=>QM[k]);return d}
 let S;try{S=merge(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=DEF()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function dayCheck(){const d=new Date(),t=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();if(S.day!==t){S.day=t;S.dq={ok:0,win:0,st:0,got:[0,0,0]};save()}}
+if(!S.did)S.did=Net.id+Date.now().toString(36);
+function dayCheck(){const d=new Date(),t=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();if(S.day!==t){S.day=t;S.dq={ok:0,win:0,st:0,got:[0,0,0]};S.rv={};save()}}
 const curIdx=()=>{const i=NODES.findIndex(n=>!S.st[n.id]);return i<0?NODES.length:i};
 const owned=id=>ITEMS[id].p===0||!!S.own[id];
 function record(qid,ok,review){
@@ -1292,7 +1293,7 @@ function battle(cfg){
  <div class="hand"><div class="en">${icon('bolt')}<div>${'<i></i>'.repeat(8)}</div></div><button class="emo" data-a="emos" aria-label="عبارات">${icon('chat')}</button>${[0,1,2].map(i=>{const k=S.deck[i];return k?`<button class="hk ${KARD[k].k}" data-a="cast" data-i="${i}" disabled>${icon('k_'+k)}<b>${KARD[k].n}</b><i class="cost" style="font-style:normal">${N(KARD[k].c)}</i></button>`:'<span></span>'}).join('')}</div>`);
  $('#nm').textContent=S.name;$('#no').textContent=cfg.op.n;
  hpInit();fit();paint();new ResizeObserver(fit).observe($('.field'));
- if(cfg.mode==='pvp'){Net.sub('M/'+cfg.mid,onPeer);B.beat=setInterval(sync,1500)}
+ if(cfg.mode==='pvp'){S.live=1;save();Net.sub('M/'+cfg.mid,onPeer);B.beat=setInterval(sync,1500)}
  let n=3;const cd=()=>{if(n){shout(N(n));Snd('tap');n--;later(cd,800)}else{shout('ابدأ!');begin()}};later(cd,250);
 }
 function begin(){B.live=true;B.t0=performance.now();B.op.last=Date.now();B.eT=B.t0;nextQ();B.iv=setInterval(tick,150);if(B.cfg.op.bot)botLoop()}
@@ -1429,29 +1430,37 @@ function finish(why){
  if(!B||B.over)return;const a=hp('me'),b=hp('op'),c=B.cfg;
  if(c.mode==='pvp'&&why!=='left'){B.fin=1;sync();setTimeout(sync,250);}
  stopB();
- const r=why==='left'?'w':why==='quit'?'l':a>b?'w':a<b?'l':'d',bot=c.mode==='bot',boss=c.mode==='boss';
+ /* منع الاستغلال: الانسحاب وقطع الاتصال واللعب بلا إجابات لا تُكسب شيئًا */
+ const off=why==='left'&&(!navigator.onLine||!Net.online()),fair=B.me.ok>=3,earned=why==='left'&&!off&&a>b&&B.me.ok>=5;S.live=0;dayCheck();
+ const r=why==='quit'||off?'l':why==='left'?(earned?'w':'d'):a>b?'w':a<b?'l':'d',bot=c.mode==='bot',boss=c.mode==='boss';
  let coins=0,cups=0,txt='',more='',stars=null;
  if(boss){const n=NODES[c.node];
   if(r==='w'){stars=a>=70?3:a>=35?2:1;const old=S.st[n.id]||0;coins=old?20:120;S.st[n.id]=Math.max(old,stars);S.dq.win++;
    if(!old){const z=PRIZE[n.r];if(z.card){S.cards[z.card]=1;if(S.deck.length<3)S.deck.push(z.card)}else S.own[z.item]=1;txt=`فتحت ${WORLD[n.r].n} وكسبت: ${prizeName(n.r)}.`}else txt='حارس مهزوم مرة أخرى.'}
-  else{coins=10;txt='الحارس ما زال في حصنه. راجع دروس المنطقة ثم عُد إليه.'}
+  else{coins=fair&&why!=='quit'?10:0;txt='الحارس ما زال في حصنه. راجع دروس المنطقة ثم عُد إليه.'}
  }else{
   coins=bot?{w:35,d:20,l:10}[r]:{w:80,d:40,l:20}[r];cups=bot?{w:10,d:2,l:-5}[r]:{w:30,d:5,l:-12}[r];cups=Math.max(-S.cups,cups);
-  S.cups+=cups;S.stat[r]++;if(r==='w')S.dq.win++;
-  txt=why==='left'?'انسحب خصمك.':r==='w'?'حصنك أثبت من حصنه.':r==='l'?'خصمك كان أسرع هذه المرة. ولم ينقص من مالك شيء.':'تعادل الحصنان.';
+  let note='';
+  if(why==='quit'||off){coins=0;note=off?'انقطع اتصالك فحُسبت عليك خسارة.':'انسحبت، فلا مكافأة لك.'}
+  else if(why==='left'){if(earned){coins=40;cups=15;note='انسحب خصمك وأنت متقدم، فلك نصف المكافأة.'}else{coins=0;cups=0;note='انسحب خصمك قبل أن تستحق الفوز، فلا مكافأة ولا خسارة.'}}
+  else if(!fair){coins=0;cups=Math.min(0,cups);note='لا مكافأة لمن أجاب أقل من ثلاث إجابات صحيحة.'}
+  if(!bot){if(c.friend)cups=0;const k='u'+(c.op.id||c.op.n),n=S.rv[k]=(S.rv[k]||0)+1;if(n>3&&(coins||cups>0)){coins=0;cups=Math.min(0,cups);note='واجهتَ هذا اللاعب ٣ مرات اليوم، فالنزال الآن ودّي بلا مكافأة.'}}
+  cups=Math.max(-S.cups,cups);S.cups+=cups;
+  if(!(why==='left'&&!earned&&!off))S.stat[r]++;if(r==='w'&&coins)S.dq.win++;
+  txt=note||(r==='w'?'حصنك أثبت من حصنه.':r==='l'?'خصمك كان أسرع هذه المرة. ولم ينقص من مالك شيء.':'تعادل الحصنان.');
  }
  S.coins+=coins;save();
  const bad=B.log.filter(x=>!x[1]).map(x=>QM[x[0]]);
  if(bad.length)more=`<section class="panel rev">${bad.map(q=>`<div class="errq"><b>${fmt(q.x)}</b><span>${fmt(rightOf(q))}</span></div>`).join('')}</section>`;
- const g=[['coin','+'+coins]];if(cups)g.push(['cup',(cups>0?'+':'−')+Math.abs(cups)]);
+ const g=coins?[['coin','+'+coins]]:[];if(cups)g.push(['cup',(cups>0?'+':'−')+Math.abs(cups)]);
  const exit=()=>{if(c.mode==='pvp'){Net.pub('M/'+c.mid,{t:'bye'});Net.unsub('M/'+c.mid,onPeer)}MM.st='idle';B=null;ovClose()};
  const btns=boss?[r==='w'?['تابع الرحلة',()=>{B=null;toMap()}]:['أعد النزال',()=>boss1(c.node)],...(r==='w'?[]:[['الخريطة',()=>{B=null;toMap()},'sand']])]
   :c.mode==='pvp'?[['أعد النزال',()=>{if(B&&!B.reMe){B.reMe=Math.random()*2**31|0;Net.pub('M/'+c.mid,{t:'re',seed:B.reMe});const e=$('#re');if(e&&!B.reOp){e.textContent='ننتظر موافقة خصمك…'}rematch()}}],['التحديات',exit,'sand']]:[['نزال آخر',practice],['التحديات',exit,'sand']];
  const b0=B;setTimeout(()=>{if(B!==b0)return;
-  result({cls:r==='w'?'':'lose',title:r==='w'?'ربح البيع!':r==='l'?'فاتتك الصفقة':'تعادل',stars,top:`<div class="duel"><div>${face(S.av)}<b></b></div><span><bdi>${N(Math.round(a))}</bdi> : <bdi>${N(Math.round(b))}</bdi></span><div>${face(c.op.a)}<b></b></div></div>`,text:txt,gain:g,btns,more});
+  result({cls:r==='w'?'':'lose',title:why==='left'&&r==='d'?'انسحب خصمك':r==='w'?'ربح البيع!':r==='l'?'فاتتك الصفقة':'تعادل',stars,top:`<div class="duel"><div>${face(S.av)}<b></b></div><span><bdi>${N(Math.round(a))}</bdi> : <bdi>${N(Math.round(b))}</bdi></span><div>${face(c.op.a)}<b></b></div></div>`,text:txt,gain:g,btns,more});
   const x=$$('.duel b');x[0].textContent=S.name;x[1].textContent=c.op.n;if(c.mode==='pvp'&&!boss){const e=$('.resb .btn');e.id='re';if(why==='left'){e.disabled=true;e.textContent='غادر خصمك'}else if(b0.reOp)e.textContent='خصمك يطلب الإعادة: وافق'}
  },why==='quit'?0:1100);
- if(why!=='quit')shout(why==='left'?'انسحب خصمك':b<=0?'هُدم الحصن!':a<=0?'سقط حصنك':'انتهى الوقت');
+ if(why!=='quit')shout(off?'انقطع اتصالك':why==='left'?'انسحب خصمك':b<=0?'هُدم الحصن!':a<=0?'سقط حصنك':'انتهى الوقت');
 }
 function rematch(){if(B&&B.over&&B.reMe&&B.reOp!=null){const c={...B.cfg,seed:(B.reMe^B.reOp)|0};Net.unsub('M/'+c.mid,onPeer);vs(c)}}
 const GUARD=[{head:'h2',body:'b1',bd:1,sk:1},{head:'h4',body:'b5',hand:'t7',bd:1,sk:2},{head:'h6',body:'b0',hand:'t2',bd:2,sk:1},{head:'h5',body:'b2',hand:'t1',bd:1,sk:2},{head:'h4',body:'b1',over:'o3',hand:'t1',bd:2,sk:1},{head:'h7',body:'b4',bd:1,sk:3},{head:'h5',body:'b6',over:'o1',hand:'t7',bd:1,sk:2},{head:'h3',body:'b3',hand:'t5',bd:1,sk:1},{head:'h6',body:'b4',over:'o2',hand:'t8',bd:2,sk:0},{head:'h7',body:'b5',over:'o1',hand:'t4',bd:2,sk:1}];
@@ -1516,6 +1525,8 @@ if(!window.claude)try{history.pushState(1,'');addEventListener('popstate',()=>{
  else if($('.res'))$$('.resb .btn').pop().click();else if(!ovEl.className&&tab!=='map'){tab='map';show()}else return history.back();
  history.pushState(1,'')})}catch(e){}
 dayCheck();
+if(S.live){S.live=0;S.cups=Math.max(0,S.cups-12);S.stat.l++;save();setTimeout(()=>toast('خرجت من نزالك السابق فحُسبت عليك خسارة'),900)}
+save();
 if(S.name)start();else{tab='map';show();hello()}
 </script>
 </body>
