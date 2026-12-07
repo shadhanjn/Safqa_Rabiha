@@ -711,7 +711,7 @@ t1:{k:'hand',n:['عصا','عصا'],p:70},
 t2:{k:'hand',n:['كتاب الفقه','كتاب الفقه'],p:100},
 t3:{k:'hand',n:['فانوس','فانوس'],p:140},
 t4:{k:'hand',n:['ميزان التاجر','ميزان التاجر'],p:220},
-t5:{k:'hand',n:['كيس الدنانير','كيس الدنانير'],p:260},
+t5:{k:'hand',n:['كيس القروش','كيس القروش'],p:260},
 t6:{k:'hand',n:['خنجر فضي','سلّة سعف'],p:340},
 t7:{k:'hand',n:['رمح الوادي','رمح الوادي'],p:-1,r:6},
 t8:{k:'hand',n:['مبخرة البستان','مبخرة البستان'],p:-1,r:8},
@@ -1139,7 +1139,7 @@ const Snd=(()=>{let c;
 const TABS=[['map','الرحلة','t_map'],['cards','البطاقات','t_cards'],['ch','التحديات','t_fort'],['me','الشخصية','t_me'],['book','دفتري','t_book']];
 let tab='ch',view,ovEl,shEl;
 const VIEW={map:vMap,cards:vCards,ch:vCh,me:vMe,book:vBook};
-function hud(){$('#hud').innerHTML=`<button class="who" data-a="go" data-t="book" aria-label="دفتري">${face(S.av)}<span><b></b><small>${ARENAS[arenaAt(S.cups)].n}</small></span></button><span class="pill" aria-label="الكؤوس">${icon('cup')}${N(S.cups)}</span><span class="pill" aria-label="الدنانير">${icon('coin')}${N(S.coins)}</span>`;$('#hud b').textContent=S.name}
+function hud(){$('#hud').innerHTML=`<button class="who" data-a="go" data-t="book" aria-label="دفتري">${face(S.av)}<span><b></b><small>${ARENAS[arenaAt(S.cups)].n}</small></span></button><span class="pill" aria-label="الكؤوس">${icon('cup')}${N(S.cups)}</span><span class="pill" aria-label="القروش">${icon('coin')}${N(S.coins)}</span>`;$('#hud b').textContent=S.name}
 function tabs(){const dot=QUESTS.some((q,i)=>S.dq[q[0]]>=q[1]&&!S.dq.got[i]);$('#tabs').innerHTML=TABS.map(t=>`<button role="tab" class="${t[0]==='ch'?'mid':''} ${t[0]==='ch'&&dot?'dot':''}" aria-selected="${tab===t[0]}" data-a="go" data-t="${t[0]}">${icon(t[2])}<span>${t[1]}</span></button>`).join('')}
 function show(){dayCheck();hud();tabs();view.className='pat';VIEW[tab]()}
 function ov(cls,html){ovEl.className='on';ovEl.innerHTML=`<div class="ov ${cls}">${html}</div>`}
@@ -1480,7 +1480,7 @@ const ACT={
  mkroom(){const v=$('#rg').value,c=String(1000+Math.floor(Math.random()*9000));shClose();find(c,v===''?WORLD.map((x,i)=>i):[+v],true)},
  inroom(){const c=latin($('#rc').value);if(c.length!==4)return toast('اكتب الرمز المكوّن من ٤ أرقام');shClose();find(c,[])},
  copy(d){navigator.clipboard.writeText(d.x).then(()=>toast('نُسخ. أرسله لصديقك'),()=>toast('تعذّر النسخ'))},
- chest(d){const i=+d.i,q=QUESTS[i];if(S.dq[q[0]]>=q[1]&&!S.dq.got[i]){S.dq.got[i]=1;S.coins+=q[2];save();Snd('coin');toast(`أضيف ${N(q[2])} دينارًا`);show()}},
+ chest(d){const i=+d.i,q=QUESTS[i];if(S.dq[q[0]]>=q[1]&&!S.dq.got[i]){S.dq.got[i]=1;S.coins+=q[2];save();Snd('coin');toast(`أضيف ${N(q[2])} قرشًا`);show()}},
  kard(d){kardSheet(d.k)},
  deck(d){const i=S.deck.indexOf(d.k);if(i>=0)S.deck.splice(i,1);else{if(S.deck.length>=3)S.deck.shift();S.deck.push(d.k)}save();shClose();show()},
  cat(d){W.cat=d.k;W.try=null;vMe()},
@@ -1494,7 +1494,7 @@ const ACT={
  xport(){sheet(`<h3>انقل تقدمك إلى جهاز آخر</h3><p>انسخ هذا الرمز، ثم الصقه في اللعبة على الجهاز الآخر.</p><textarea class="inp" id="xp" rows="4" style="font-size:13px;line-height:1.3;direction:ltr" aria-label="رمز التقدم"></textarea><div class="two" style="margin-top:10px"><button class="btn sand" data-a="xin">استعد من الرمز</button><button class="btn" data-a="xout">انسخ الرمز</button></div>`);$('#xp').value=btoa(unescape(encodeURIComponent(JSON.stringify(S))))},
  xout(){navigator.clipboard.writeText($('#xp').value).then(()=>toast('نُسخ رمز التقدم'),()=>{$('#xp').select();toast('حدّد الرمز وانسخه')})},
  xin(){try{const s=JSON.parse(decodeURIComponent(escape(atob($('#xp').value.trim()))));if(!s.name)throw 0;S=merge(s);save();shClose();show();toast('استُعيد تقدمك')}catch(e){toast('الرمز غير صحيح')}},
- wipe(){ask('تبدأ من جديد؟','سيُمحى تقدمك ودنانيرك من هذا المتصفح نهائيًّا.','امحُ كل شيء',()=>{S=DEF();save();hello()})},
+ wipe(){ask('تبدأ من جديد؟','سيُمحى تقدمك وقروشك من هذا المتصفح نهائيًّا.','امحُ كل شيء',()=>{S=DEF();save();hello()})},
  bopt(d){if(B&&performance.now()-B.qt>180)answer(+d.i)},cast(d){cast(+d.i)},
  emos(){sheet(`<h3>قل لخصمك</h3><div class="emos">${EMOTES.map((t,i)=>`<button class="btn sand" data-a="emo" data-i="${i}">${t}</button>`).join('')}</div>${B&&!B.over?'<button class="btn pom" style="width:100%;margin-top:14px" data-a="flee">انسحب من النزال</button>':''}`)},
  emo(d){shClose();if(!B||B.over)return;const now=Date.now();if(now-(B.em||0)<1500)return;B.em=now;say('me',EMOTES[+d.i]);if(B.cfg.mode==='pvp')Net.pub('M/'+B.cfg.mid,{t:'e',i:+d.i})},
